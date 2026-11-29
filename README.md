@@ -19,7 +19,7 @@ as Horizon/Redis queue jobs, never inside an HTTP request. `ai-service/`
 (Python 3.12, FastAPI, ONNX) is a **stateless** analyzer: it takes text over
 an HMAC-signed internal call and returns sentiment + category, keeping
 nothing. `frontend/` (Angular 22, standalone + Signals, zoneless) is the SPA —
-inbox, KPI overview, integrations, billing, all lazy-loaded behind a ~335 kB
+inbox, KPI overview, integrations, billing, all lazy-loaded behind a 347 kB (raw)
 initial bundle budget. Full diagram and data flow: **`docs/ARCHITECTURE.md`**.
 
 ## Screens
