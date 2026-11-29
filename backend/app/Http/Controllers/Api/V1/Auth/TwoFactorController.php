@@ -193,6 +193,8 @@ class TwoFactorController extends Controller
         $codes = $this->recoveryCodes->generate();
         $this->recoveryCodes->store($user, $codes);
 
+        $this->audit->record(AuditAction::TwoFactorRecoveryCodesRegenerated, actor: $user);
+
         return response()->json(['recovery_codes' => $codes]);
     }
 

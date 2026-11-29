@@ -56,4 +56,5 @@ enum AuditAction: string
     case TwoFactorEnabled = 'auth.two_factor_enabled';
     case TwoFactorDisabled = 'auth.two_factor_disabled';
     case TwoFactorChallengeFailed = 'auth.two_factor_challenge_failed';
+    case TwoFactorRecoveryCodesRegenerated = 'auth.two_factor_recovery_codes_regenerated';
 }
