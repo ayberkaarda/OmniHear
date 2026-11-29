@@ -20,7 +20,7 @@ Horizon/Redis kuyruk işleri olarak koşar, asla bir HTTP isteğinin içinde de�
 `ai-service/` (Python 3.12, FastAPI, ONNX) **durumsuz** bir analizördür: HMAC
 imzalı bir iç çağrıyla metin alır, duygu ve kategori döner, hiçbir şey saklamaz.
 `frontend/` (Angular 22, standalone + Signals, zoneless) SPA'dır — gelen kutusu,
-KPI özeti, entegrasyonlar, faturalandırma; hepsi ~340 kB'lık initial bundle
+KPI özeti, entegrasyonlar, faturalandırma; hepsi 347 kB'lık (ham) initial bundle
 bütçesinin arkasında lazy yüklenir. Tam diyagram ve veri akışı:
 **`docs/ARCHITECTURE.md`**.
 
