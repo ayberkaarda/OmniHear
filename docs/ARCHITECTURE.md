@@ -150,10 +150,9 @@ initial-bundle budget leaves (ADR-0007, ADR-0008).
 
 ## 7. What is deliberately not in this diagram
 
-TOTP 2FA, IP/device risk scoring, Sentry/Prometheus, `/analyze/batch` usage
-from the backend, a `model_version` reprocess command, staging/production
-deploy, K8s manifests, and a Redis KPI cache are spec items not built. All six
-spec §2 channels now have a connector — that gap is closed. Each remaining
-exclusion is recorded with its reason in
-`docs/adr/0010-deliberate-scope-exclusions.md` rather than drawn here as if it
+IP/device risk scoring, Sentry, a Prometheus server with Grafana dashboards,
+backend metrics, `/analyze/batch` usage from the backend, staging/production
+deploy and K8s manifests are not built. The analyzer exposes `GET /metrics`;
+nothing in this repository scrapes it. Each exclusion is recorded with its reason
+in `docs/adr/0010-deliberate-scope-exclusions.md` rather than drawn here as if it
 existed.

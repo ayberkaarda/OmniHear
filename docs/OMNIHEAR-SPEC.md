@@ -209,6 +209,10 @@ sosyal connector'ları, backend'in `/analyze/batch` kullanımı, `model_version`
 reprocess komutu, staging/prod deploy, K8s manifest'leri, Redis KPI cache) her
 biri gerekçesiyle ADR-0010'da listelidir. Her biri kodda doğrulanarak yazılmıştır.
 
+*Ek, 2026-11-29:* TOTP 2FA, dört connector, reprocess komutu ve Redis KPI cache
+artık kuruludur; Prometheus için yalnızca analyzer'ın `GET /metrics` ucu vardır.
+Güncel liste ADR-0010'un aynı tarihli ekindedir.
+
 
 ### E-7 — §11: staging/prod deploy ve K8s manifest'leri — **kapsam dışı**
 
