@@ -336,9 +336,9 @@ it('rejects a googleplay or trustpilot create with no credentials at all', funct
 it('reads the configured throttle and backoff for googleplay and trustpilot', function () {
     $factory = app(ConnectorFactory::class);
 
-    expect($factory->rateLimit('googleplay'))->toBe(['max_attempts' => 20, 'decay_seconds' => 60])
+    expect($factory->rateLimit('googleplay'))->toBe(['max_attempts' => 20, 'tenant_max_attempts' => 10, 'decay_seconds' => 60])
         ->and($factory->retryAfter('googleplay'))->toBe(60)
-        ->and($factory->rateLimit('trustpilot'))->toBe(['max_attempts' => 30, 'decay_seconds' => 60])
+        ->and($factory->rateLimit('trustpilot'))->toBe(['max_attempts' => 30, 'tenant_max_attempts' => 15, 'decay_seconds' => 60])
         ->and($factory->retryAfter('trustpilot'))->toBe(60);
 });
 
@@ -529,7 +529,7 @@ it('rejects an email create with no credentials at all', function () {
 it('reads the configured throttle and backoff for email', function () {
     $factory = app(ConnectorFactory::class);
 
-    expect($factory->rateLimit('email'))->toBe(['max_attempts' => 30, 'decay_seconds' => 60])
+    expect($factory->rateLimit('email'))->toBe(['max_attempts' => 30, 'tenant_max_attempts' => 15, 'decay_seconds' => 60])
         ->and($factory->retryAfter('email'))->toBe(60);
 });
 
@@ -666,6 +666,6 @@ it('rejects a social create with no settings at all', function () {
 it('reads the configured throttle and backoff for social', function () {
     $factory = app(ConnectorFactory::class);
 
-    expect($factory->rateLimit('social'))->toBe(['max_attempts' => 20, 'decay_seconds' => 60])
+    expect($factory->rateLimit('social'))->toBe(['max_attempts' => 20, 'tenant_max_attempts' => 10, 'decay_seconds' => 60])
         ->and($factory->retryAfter('social'))->toBe(60);
 });
