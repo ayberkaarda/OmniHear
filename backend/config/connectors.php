@@ -70,9 +70,11 @@ return [
     | them; an integration for a platform with no connector would sit in the
     | scheduler failing forever, so the create endpoint refuses it up front.
     |
-    | `rate_limit` is the per-platform throttle spec 6.1 asks for. It is keyed
-    | by platform, not by integration: the limit belongs to the third party, and
-    | every tenant syncing the same platform shares it.
+    | `rate_limit` is the per-platform throttle spec 6.1 asks for. Its
+    | `max_attempts` is keyed by platform, not by integration: the limit belongs
+    | to the third party, and every tenant syncing the same platform shares it.
+    | One company may take at most `tenant_max_attempts` of that budget per
+    | window (optional; defaults to half, rounded up).
     |
     */
 

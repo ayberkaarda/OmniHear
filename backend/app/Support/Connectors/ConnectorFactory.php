@@ -155,14 +155,21 @@ class ConnectorFactory
     }
 
     /**
-     * @return array{max_attempts: int, decay_seconds: int}
+     * `tenant_max_attempts` defaults to half the platform budget, rounded up,
+     * and can never exceed it.
+     *
+     * @return array{max_attempts: int, tenant_max_attempts: int, decay_seconds: int}
      */
     public function rateLimit(string $platform): array
     {
         $limit = $this->config($platform)['rate_limit'] ?? [];
 
+        $maxAttempts = (int) ($limit['max_attempts'] ?? 60);
+        $tenantMaxAttempts = (int) ($limit['tenant_max_attempts'] ?? ceil($maxAttempts / 2));
+
         return [
-            'max_attempts' => (int) ($limit['max_attempts'] ?? 60),
+            'max_attempts' => $maxAttempts,
+            'tenant_max_attempts' => max(1, min($tenantMaxAttempts, $maxAttempts)),
             'decay_seconds' => (int) ($limit['decay_seconds'] ?? 60),
         ];
     }

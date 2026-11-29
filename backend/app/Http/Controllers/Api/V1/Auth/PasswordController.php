@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1\Auth;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\Auth\ForgotPasswordRequest;
 use App\Http\Requests\Api\V1\Auth\ResetPasswordRequest;
+use App\Jobs\SendPasswordResetLinkJob;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Response;
@@ -18,11 +19,12 @@ class PasswordController extends Controller
      * POST /api/v1/auth/forgot-password
      *
      * Always 202, whether or not the address exists: the response must not tell
-     * a caller which e-mails are registered.
+     * a caller which e-mails are registered. The broker runs in a job so that
+     * the response time does not tell either.
      */
     public function forgot(ForgotPasswordRequest $request): JsonResponse
     {
-        Password::sendResetLink(['email' => (string) $request->string('email')]);
+        SendPasswordResetLinkJob::dispatch((string) $request->string('email'));
 
         return response()->json(
             ['message' => (string) __('messages.password_reset_link_sent')],

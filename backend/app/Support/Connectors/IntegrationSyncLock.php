@@ -26,6 +26,12 @@ class IntegrationSyncLock
         return Cache::add($this->key($integrationId), true, $this->ttl());
     }
 
+    /** Restart the TTL of a lock held by a run that has been put back on the queue. */
+    public function refresh(int $integrationId): void
+    {
+        Cache::put($this->key($integrationId), true, $this->ttl());
+    }
+
     public function release(int $integrationId): void
     {
         Cache::forget($this->key($integrationId));

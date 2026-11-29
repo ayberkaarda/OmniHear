@@ -800,6 +800,22 @@ it('regenerates the recovery codes and invalidates the old set', function () {
         ->assertOk();
 });
 
+it('writes an audit row without the codes when they are regenerated', function () {
+    Carbon::setTestNow(Carbon::createFromTimestampUTC(1700000000));
+
+    [$company, $user, $secret] = twoFactorUser();
+
+    $fresh = $this->actingAs($user, 'sanctum')
+        ->postJson('/api/v1/auth/two-factor/recovery-codes', ['code' => codeNow($secret)])
+        ->assertOk()
+        ->json('recovery_codes');
+
+    $row = twoFactorAuditRow($company, AuditAction::TwoFactorRecoveryCodesRegenerated);
+
+    expect($row->user_id)->toBe($user->id)
+        ->and(json_encode($row->toArray()))->not->toContain($fresh[0]);
+});
+
 it('refuses to regenerate without a current code', function () {
     [$company, $user, $secret, $old] = twoFactorUser();
 

@@ -47,7 +47,7 @@ return Application::configure(basePath: dirname(__DIR__))
         // QuotaThresholdReached event — a capability no route in
         // MACHINE_ROUTES grants. The route has no name, so the default-deny
         // branch of that middleware is what refuses it.
-        attributes: ['prefix' => 'api/v1', 'middleware' => ['api', 'auth:sanctum', EnforceTokenAbility::class, 'verified']],
+        attributes: ['prefix' => 'api/v1', 'middleware' => ['api', 'auth:sanctum', 'throttle:api', EnforceTokenAbility::class, 'verified']],
     )
     ->withMiddleware(function (Middleware $middleware) {
         // Both are prepended, not appended. Laravel sorts route middleware by

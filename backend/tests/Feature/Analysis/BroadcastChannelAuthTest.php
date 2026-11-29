@@ -114,3 +114,18 @@ it('rejects a subscription from a user who has not verified their address', func
         ->assertForbidden()
         ->assertJsonPath('code', 'EMAIL_NOT_VERIFIED');
 });
+
+it('rate limits channel authorization like every other authenticated route', function () {
+    [$company, $user] = tenant();
+    $body = ['socket_id' => '1234.5678', 'channel_name' => 'private-company.'.$company->id];
+    $this->actingAs($user, 'sanctum');
+
+    foreach (range(1, 120) as $ignored) {
+        $this->postJson('/api/v1/broadcasting/auth', $body)->assertOk();
+    }
+
+    $this->postJson('/api/v1/broadcasting/auth', $body)
+        ->assertTooManyRequests()
+        ->assertJsonPath('code', 'TOO_MANY_REQUESTS')
+        ->assertHeader('Retry-After');
+});

@@ -6,6 +6,10 @@
 - **Related spec:** §8 (security requirements), §7 (auth/quota), §3.6 (observability)
 - **Related:** `docs/PROGRESS.md` D-14; `docs/LESSONS.md`
 
+> **Amended 2026-11-29.** B6, B16 and the forgot-password half of B14 are fixed;
+> the 2FA recovery-code regeneration now writes an audit row. The notes under
+> "Deferred" say what changed.
+
 ## Context
 
 The whole codebase was reviewed adversarially — not "do the tests pass" but
@@ -81,11 +85,19 @@ shape of the fix, so a future maintainer picks it up rather than rediscovers it.
 - **B2 — Horizon dashboard has no `Horizon::auth`.** Open on `local`, which is the
   only environment. *Trigger:* any environment that is not `local`. *Fix:* a
   `Horizon::auth(fn ($r) => $r->user()?->isOwner() === true)` in a service
-  provider, environment-independent.
+  provider, environment-independent. *Correction, 2026-11-29:* that check cannot
+  work as written. Horizon runs on the session-based `web` stack and the SPA
+  authenticates with a bearer token, so `$r->user()` would always be null.
+  Horizon's default gate already refuses access outside `local`.
 - **B6 — per-platform rate limiter is shared across tenants**, so one tenant with
   many integrations can starve another's ingestion. *Trigger:* multi-tenant load,
   or an abuse report. *Fix:* key the limiter on `platform + company_id`, with a
   second global layer for the third party's real limit; cap integrations per plan.
+  **Fixed 2026-11-29:** a per-company tier sits under the platform tier. The
+  defect was worse than recorded here: each throttled release spent one of the
+  job's five attempts, so contention alone could mark an integration `error`.
+  The job now limits thrown exceptions and waits for a slot for up to two hours.
+  No per-plan integration cap was added.
 - **B10 — a reserved quota unit is not released when a worker is SIGKILLed** (costs
   the customer, never grants free analyses). *Trigger:* observed quota drift. *Fix:*
   attach the reservation to the feedback row and release it in `failed()`.
@@ -93,12 +105,16 @@ shape of the fix, so a future maintainer picks it up rather than rediscovers it.
   `forgot-password` is timing-distinguishable because the notification is not
   queued. *Trigger:* before exposing sign-up to untrusted traffic. *Fix:* queue the
   notification (constant time) and return the same response for known/unknown.
+  **Half fixed 2026-11-29:** `forgot-password` queues the whole broker call (the
+  token write and hash were a timing signal too). `register` still reports a
+  taken email, an accepted trade-off behind its 5-per-hour-per-IP limit.
 - **B15 — no `TrustProxies`.** Good today (`X-Forwarded-For` is unspoofable), a
   landmine behind the first reverse proxy, where every client would share the
   proxy's IP and one attacker could throttle the whole API. *Trigger:* the first
   ingress/LB. *Fix:* configure `TrustProxies` before it is introduced.
 - **B16 — `/broadcasting/auth` has no `throttle`.** *Trigger:* abuse of the channel
   auth endpoint. *Fix:* add the `throttle:api` the other authenticated routes carry.
+  **Fixed 2026-11-29.**
 - **B17 — the compose file ships placeholder secrets** (`dev-only-not-a-real-secret`,
   the Reverb key). They are `${VAR:-…}` defaults, named as placeholders, and a
   public dev-compose default is standard — but *trigger:* production. *Fix:* reject

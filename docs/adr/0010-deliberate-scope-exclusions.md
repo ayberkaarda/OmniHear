@@ -6,6 +6,17 @@
 - **Related spec:** §2 (tech stack), §4 (frontend), §6 (data flow), §7 (auth/security), §11 (deploy) as cited per item below
 - **Related:** `docs/PROGRESS.md` "Open decisions" / "Known deviations" tables
 
+> **Amended 2026-11-29 (re-audit).** The entries below were re-checked against
+> the tree. Built since this record was written, and no longer exclusions: TOTP
+> 2FA, all four missing connectors, the `model_version` reprocess command
+> (`analysis:reprocess`) and the Redis KPI cache. The analyzer now serves
+> Prometheus metrics at `GET /metrics`. Still excluded, each decided again rather
+> than left pending: IP/device risk scoring, Sentry, backend metrics with a
+> Prometheus server and Grafana, backend use of `/analyze/batch`, and (out of
+> scope) deploy and K8s. The original entries stay as the record of why each was
+> absent. The spec has no §11; the deploy line cited here is the CI/CD bullet of
+> §9.
+
 ## Context
 
 CONTRIBUTING.md §4 forbids adding features beyond the spec without approval, but it
@@ -27,6 +38,9 @@ The following are deliberately not built. None is a bug; each is scope this
 tree has not entered.
 
 ### TOTP 2FA
+
+> **Built (W10)** — see `docs/contracts/w10-two-factor.md`.
+
 Spec §7.1 lists `users.2fa_secret` and calls two-factor authentication out as
 optional. `backend/app/Models/User.php` has the column (`two_factor_secret`,
 `encrypted` cast) and a `twoFactorEnabled(): bool` check that
@@ -38,6 +52,11 @@ equivalent) exist. The column can never actually be populated today, so
 no phase has scheduled it.
 
 ### IP + device fingerprint risk scoring
+
+> **Skipped by decision, 2026-11-29.** The spec forbids blocking on the score and
+> nothing else would consume it; device fingerprinting adds a third-party library
+> and a KVKK notice, and without traffic there is nothing to tune or show.
+
 Spec §7.1 mentions IP/device signals as a security enhancement.
 `users.last_login_ip` is captured (`docs/contracts/backend-core.md` §1) but
 nothing reads it back for risk decisions — no `grep` hit for
@@ -46,6 +65,10 @@ nothing reads it back for risk decisions — no `grep` hit for
 value on its own, not as an input to a scoring system that does not exist.
 
 ### Sentry (error tracking)
+
+> **Skipped by decision, 2026-11-29.** It does nothing without an account and a
+> DSN, so it could be neither tested nor demonstrated here.
+
 Spec §3.6 asks for Sentry alongside structured logging. No `sentry` reference
 anywhere in `backend/composer.json`, `ai-service/pyproject.toml`, or source.
 **Reason:** the structured JSON logging half of §3.6 is built (Laravel's
@@ -55,6 +78,12 @@ is a separate integration with its own account/DSN management that no phase
 has taken on.
 
 ### Prometheus / Grafana (metrics)
+
+> **Partly built, 2026-11-29.** `ai-service` exposes request counts and a latency
+> histogram (with a bucket at the 800 ms objective) at `GET /metrics`. The
+> backend exports none, and no Prometheus server or Grafana dashboard ships:
+> neither could be checked in CI.
+
 Same spec §3.6 line as Sentry. No `prometheus` reference anywhere in the
 tree, no `/metrics` endpoint in either backend or ai-service. **Reason:** same
 as Sentry — logging is built, metrics-export infrastructure is a separate
@@ -94,6 +123,9 @@ nothing in the ingestion pipeline currently groups rows before dispatch — so
 there has been no caller shaped to use a batch call.
 
 ### A reprocess command for `model_version`
+
+> **Built (W9)** — `analysis:reprocess`.
+
 Spec §5's note that `ai_analyses.model_version` is kept so "old analyses can
 be reprocessed when the model updates" implies a sweep command. No Artisan
 command matching `*Reprocess*` exists in `backend/app/Console`, and no code
@@ -140,6 +172,9 @@ the previous item) and would be speculative infrastructure with nothing to
 validate it against.
 
 ### Redis KPI cache
+
+> **Built (W9)** — `App\Support\Overview\KpiCache`.
+
 Spec §2 lists Redis's purpose as including "KPI agregasyonları için."
 `backend/app/Http/Controllers/Api/V1/OverviewController.php` computes every
 KPI (status counts, sentiment/category breakdowns, the 30-day trend) as live

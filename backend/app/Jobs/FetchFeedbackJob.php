@@ -9,6 +9,7 @@ use App\Support\Connectors\ConnectorFailure;
 use App\Support\Connectors\IngestionRunner;
 use App\Support\Connectors\IntegrationSyncLock;
 use App\Support\Tenancy\TenantContext;
+use DateTimeInterface;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use Throwable;
@@ -33,7 +34,16 @@ use Throwable;
  */
 class FetchFeedbackJob extends TenantAwareJob
 {
-    public int $tries = 5;
+    /**
+     * The failure budget counts thrown exceptions, not attempts. A job released
+     * because a rate limit is exhausted has not failed, but every release is an
+     * attempt: with `$tries` as the ceiling, five throttled pickups ended in
+     * failed() and marked a healthy integration broken.
+     */
+    public int $maxExceptions = 5;
+
+    /** How long a run may keep waiting for a rate-limit slot before giving up. */
+    private const RETRY_WINDOW_HOURS = 2;
 
     /** @var list<int> */
     public array $backoff = [10, 30, 60, 300, 900];
@@ -41,6 +51,12 @@ class FetchFeedbackJob extends TenantAwareJob
     public function __construct(int $companyId, public readonly int $integrationId)
     {
         parent::__construct($companyId);
+    }
+
+    /** Replaces `$tries`; see $maxExceptions. */
+    public function retryUntil(): DateTimeInterface
+    {
+        return now()->addHours(self::RETRY_WINDOW_HOURS);
     }
 
     protected function handleForTenant(): void
@@ -59,7 +75,7 @@ class FetchFeedbackJob extends TenantAwareJob
         $platform = (string) $integration->platform;
         $connectors = app(ConnectorFactory::class);
 
-        if ($this->throttled($connectors, $platform)) {
+        if ($this->throttled($connectors, $platform, $lock)) {
             return;
         }
 
@@ -69,7 +85,7 @@ class FetchFeedbackJob extends TenantAwareJob
             if ($e->failure() === ConnectorFailure::RateLimited) {
                 // The platform, not us. Back off without marking the
                 // integration broken: nothing is wrong with its configuration.
-                $this->release($connectors->retryAfter($platform));
+                $this->postpone($lock, $connectors->retryAfter($platform));
 
                 return;
             }
@@ -89,24 +105,50 @@ class FetchFeedbackJob extends TenantAwareJob
     }
 
     /**
-     * Per-platform throttle (spec 6.1). Keyed by platform rather than by
-     * integration because the limit belongs to the third party: every tenant
-     * syncing the same platform draws from the same budget.
+     * Two-tier throttle (spec 6.1).
+     *
+     * The platform tier is keyed by platform alone because that limit belongs to
+     * the third party: every tenant draws from the same budget. The tenant tier
+     * caps how much of it one company may take, so a company with many
+     * integrations cannot starve the others.
+     *
+     * Both tiers are checked before either is charged: a run refused by one must
+     * not consume budget from the other.
      */
-    private function throttled(ConnectorFactory $connectors, string $platform): bool
+    private function throttled(ConnectorFactory $connectors, string $platform, IntegrationSyncLock $lock): bool
     {
         $limit = $connectors->rateLimit($platform);
-        $key = 'connector:'.$platform;
+        $platformKey = 'connector:'.$platform;
 
-        if (RateLimiter::tooManyAttempts($key, $limit['max_attempts'])) {
-            $this->release(max(1, RateLimiter::availableIn($key)));
+        $tiers = [
+            $platformKey.':company:'.$this->companyId => $limit['tenant_max_attempts'],
+            $platformKey => $limit['max_attempts'],
+        ];
 
-            return true;
+        foreach ($tiers as $key => $maxAttempts) {
+            if (RateLimiter::tooManyAttempts($key, $maxAttempts)) {
+                $this->postpone($lock, max(1, RateLimiter::availableIn($key)));
+
+                return true;
+            }
         }
 
-        RateLimiter::hit($key, $limit['decay_seconds']);
+        foreach (array_keys($tiers) as $key) {
+            RateLimiter::hit($key, $limit['decay_seconds']);
+        }
 
         return false;
+    }
+
+    /**
+     * Put the run back on the queue. The lock is refreshed because a run that
+     * waits through several windows would otherwise outlive its TTL and let the
+     * scheduler queue a second one.
+     */
+    private function postpone(IntegrationSyncLock $lock, int $delaySeconds): void
+    {
+        $lock->refresh($this->integrationId);
+        $this->release($delaySeconds);
     }
 
     private function recordFailure(Integration $integration, ConnectorException $e): void
@@ -130,7 +172,7 @@ class FetchFeedbackJob extends TenantAwareJob
     }
 
     /**
-     * Terminal state after the retries are exhausted: the DLQ entry is Horizon's
+     * Terminal state after the failure budget or the retry window is exhausted: the DLQ entry is Horizon's
      * business, the user-visible state is ours.
      */
     public function failed(?Throwable $e): void

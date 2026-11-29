@@ -171,8 +171,8 @@ it('answers whether a platform is supported', function () {
 it('reads the per-platform throttle and backoff out of config', function () {
     $factory = app(ConnectorFactory::class);
 
-    expect($factory->rateLimit('appstore'))->toBe(['max_attempts' => 20, 'decay_seconds' => 60])
-        ->and($factory->rateLimit('zendesk'))->toBe(['max_attempts' => 10, 'decay_seconds' => 60])
+    expect($factory->rateLimit('appstore'))->toBe(['max_attempts' => 20, 'tenant_max_attempts' => 10, 'decay_seconds' => 60])
+        ->and($factory->rateLimit('zendesk'))->toBe(['max_attempts' => 10, 'tenant_max_attempts' => 5, 'decay_seconds' => 60])
         ->and($factory->retryAfter('appstore'))->toBe(60)
         ->and($factory->retryAfter('zendesk'))->toBe(60)
         ->and($factory->retryAfter('fixture'))->toBe(5);
@@ -183,6 +183,6 @@ it('falls back to safe throttle defaults for a platform with none configured', f
 
     $factory = app(ConnectorFactory::class);
 
-    expect($factory->rateLimit('bare'))->toBe(['max_attempts' => 60, 'decay_seconds' => 60])
+    expect($factory->rateLimit('bare'))->toBe(['max_attempts' => 60, 'tenant_max_attempts' => 30, 'decay_seconds' => 60])
         ->and($factory->retryAfter('bare'))->toBe(60);
 });

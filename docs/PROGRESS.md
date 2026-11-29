@@ -1,6 +1,6 @@
 # PROGRESS
 
-Updated: 2026-09-05 · Current: **W14 green (CI `33979566100`); spec complete, security reviewed, tooling ported** · Spec: `docs/OMNIHEAR-SPEC.md` (its **Errata** section overrides the original line it contradicts)
+Updated: 2026-11-29 · Current: **W15 green (CI `46269173256`); deferred items re-audited** · Spec: `docs/OMNIHEAR-SPEC.md` (its **Errata** section overrides the original line it contradicts)
 
 > Hard cap: 120 lines. A closed phase collapses to one row. Phase report bodies do
 > not live here — their numbers land in the table.
@@ -30,6 +30,7 @@ commit messages; `git log` is the archive.
 | **W12** | social connector over the Mastodon hashtag timeline — **6 of 6 channels**, spec §2 complete ∥ MIT licence, the public-facing docs brought to the truth, and the fixture-provenance promise finally tested for Zendesk and Google Play | **green** — CI `33913560354` · pest **1648 passed, 7009 assertions**, coverage **98.9%** · guards **122** · jest **323/56** · i18n **482/482** · build:gate raw 339.66/347, transfer 94.90/105 (unmoved) · **recorded live** from `mastodon.social`, no account: the second channel after App Store to meet a real server |
 | **W13** | closure round: the theme-switch contrast flash found by *looking* at the product, 403 → `Misconfigured`, six raw-key labels, bilingual README with screenshots, D-13 recorded | **green** — CI `33920031959` · pest **1649 passed, 7017 assertions**, coverage **98.9%** · guards **122** · jest **325/56** · i18n **488/488** · pytest 295 · tokens 63/2/0 · build:gate raw 340.70/347, transfer 95.03/105 (unmoved) · **E2E ran locally for the first time**, and found the dev database two migrations behind |
 | **W14** | adversarial security review of the whole tree, then remediation: SSRF via tenant-pasted connector URLs (the headline), the 2FA challenge counter made atomic and per-account, the `pro` quota that a payment never raised, a password gate on 2FA-enrol and email-change, plus smaller fixes; crown-jewel invariants probed and held | **green** — CI `33979566100`, six jobs (the guards job folded into the backend suite as the architecture tests) · pest **1759 passed, 7223 assertions**, coverage **98.7%** · jest **326/56** · i18n **488/488** · pytest **298** · build:gate raw 340.71/347, transfer 95.03/105 (unmoved) · posture recorded in ADR-0011 |
+| **W15** | re-audit of ADR-0010/0011: a throttled sync no longer spends its failure budget and each company is capped below the platform limit, password reset broker queued, `/broadcasting/auth` throttled, recovery-code regeneration audited, analyzer `GET /metrics`, dependency advisories cleared | **green** — CI `46269173256`, six jobs · pest **1767 passed, 7373 assertions**, coverage **98.7%** · pytest **304** · jest **361/58** · build:gate raw 336.50/347, transfer 95.41/105 |
 
 Parallelism budget, measured rather than assumed: the first round finished with three
 parallel workstreams, the second lost all three to a session limit, and the difference was
@@ -39,7 +40,7 @@ leaves a diagnosable tree.
 
 ## Now
 
-**Latest gate** is the W14 row above, confirmed by CI `33979566100` — six jobs
+**Latest gate** is the W15 row above, confirmed by CI `46269173256` — six jobs
 now that the guards job has folded into the backend suite as the architecture
 tests. The end-to-end journey can run on this machine (leave `CI` unset and
 Playwright reuses the compose frontend on 4200 rather than starting its own);

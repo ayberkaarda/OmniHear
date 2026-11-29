@@ -1,10 +1,13 @@
 <?php
 
+use App\Jobs\SendPasswordResetLinkJob;
 use App\Models\User;
 use Illuminate\Auth\Notifications\ResetPassword;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Facades\Queue;
 
 it('accepts a reset request for a known address', function () {
     Notification::fake();
@@ -29,6 +32,27 @@ it('answers identically for an unknown address', function () {
     expect($known->status())->toBe(202)
         ->and($unknown->status())->toBe(202)
         ->and($known->json())->toBe($unknown->json());
+});
+
+it('leaves the broker to the queue, whether or not the address exists', function (string $email) {
+    Queue::fake();
+    Notification::fake();
+    User::factory()->create(['email' => 'ada@acme-analytics.com']);
+
+    $this->postJson('/api/v1/auth/forgot-password', ['email' => $email])->assertStatus(202);
+
+    Queue::assertPushed(SendPasswordResetLinkJob::class, fn (SendPasswordResetLinkJob $job) => $job->email === $email);
+    // Nothing that depends on the address happened inside the request.
+    Notification::assertNothingSent();
+    expect(DB::table('password_reset_tokens')->count())->toBe(0);
+})->with(['ada@acme-analytics.com', 'nobody@acme-analytics.com']);
+
+it('sends nothing when the job runs for an unknown address', function () {
+    Notification::fake();
+
+    (new SendPasswordResetLinkJob('nobody@acme-analytics.com'))->handle();
+
+    Notification::assertNothingSent();
 });
 
 it('points the reset link at the SPA', function () {

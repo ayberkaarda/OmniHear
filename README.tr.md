@@ -7,9 +7,9 @@ e-posta (JMAP) ve sosyal medya (Mastodon hashtag zaman çizelgeleri) — müşte
 geri bildirimi toplayan, bunları duygu analizi ve kategori sınıflandırması için
 bir yapay zekâ hattından geçiren, ve şirketlere kota denetimli analiz ile
 paywall'lu gerçek zamanlı bir gelen kutusu sunan bir **B2B SaaS** platformu.
-Bu fazın dışında bilinçli olarak bırakılan her şey (Sentry/Prometheus, IP/cihaz
-risk skorlaması ve diğerleri) `docs/adr/0010-deliberate-scope-exclusions.md`
-içinde, her biri gerekçesiyle kayıtlı.
+Bilinçli olarak kapsam dışı bırakılan her şey (IP/cihaz risk skorlaması, Sentry,
+metrik sunucusu ve panoları, deploy altyapısı)
+`docs/adr/0010-deliberate-scope-exclusions.md` içinde gerekçesiyle kayıtlı.
 
 ## Mimari, tek paragrafta
 
