@@ -16,6 +16,8 @@ use App\Support\Connectors\IntegrationSyncLock;
 use App\Support\Connectors\PlatformConnector;
 use App\Support\Connectors\SyncCursor;
 use App\Support\Tenancy\TenantContext;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
@@ -164,6 +166,22 @@ function fixtureItemCount(): int
 beforeEach(function () {
     RateLimiter::clear('connector:fixture');
 });
+
+function exhaustLimit(string $key, int $attempts): void
+{
+    foreach (range(1, $attempts) as $ignored) {
+        RateLimiter::hit($key, 60);
+    }
+}
+
+/**
+ * Work the next job through a real worker. SyncQueue ignores releases and
+ * attempt counts, so only a real driver shows what throttling costs a job.
+ */
+function workOneFetchJob(): void
+{
+    Artisan::call('queue:work', ['connection' => 'database', '--once' => true]);
+}
 
 /*
 |--------------------------------------------------------------------------
@@ -508,6 +526,69 @@ it('skips the run when the per-platform throttle is exhausted', function () {
     Event::assertNotDispatched(FeedbackIngested::class);
 });
 
+it('caps one company below the platform budget so others still sync', function () {
+    Event::fake([FeedbackIngested::class]);
+    [$greedy, $greedyIntegration] = fixtureIntegration();
+    [$other, $otherIntegration] = fixtureIntegration();
+    $limit = app(ConnectorFactory::class)->rateLimit('fixture');
+
+    exhaustLimit('connector:fixture:company:'.$greedy->id, $limit['tenant_max_attempts']);
+
+    runFetch($greedy, $greedyIntegration);
+    runFetch($other, $otherIntegration);
+
+    expect($limit['tenant_max_attempts'])->toBeLessThan($limit['max_attempts'])
+        ->and(asTenant($greedy, fn () => Feedback::query()->count()))->toBe(0)
+        ->and(asTenant($other, fn () => Feedback::query()->count()))->toBe(fixtureItemCount())
+        // The refused run must not have drawn on the shared budget.
+        ->and(RateLimiter::attempts('connector:fixture'))->toBe(1);
+});
+
+it('does not spend the failure budget while waiting for a rate limit slot', function () {
+    Event::fake([FeedbackIngested::class]);
+    config(['queue.default' => 'database']);
+    [$company, $integration] = fixtureIntegration();
+    $allowed = app(ConnectorFactory::class)->rateLimit('fixture')['max_attempts'];
+    app(IntegrationSyncLock::class)->acquire($integration->id);
+    FetchFeedbackJob::dispatch($company->id, $integration->id);
+
+    foreach (range(1, 7) as $ignored) {
+        RateLimiter::clear('connector:fixture');
+        exhaustLimit('connector:fixture', $allowed);
+        workOneFetchJob();
+        $this->travel(61)->seconds();
+    }
+
+    expect(DB::table('jobs')->count())->toBe(1)
+        ->and(DB::table('failed_jobs')->count())->toBe(0)
+        ->and(asTenant($company, fn () => Integration::query()->findOrFail($integration->id))->status)
+        ->toBe('active')
+        ->and(app(IntegrationSyncLock::class)->isHeld($integration->id))->toBeTrue();
+
+    RateLimiter::clear('connector:fixture');
+    workOneFetchJob();
+
+    expect(DB::table('jobs')->count())->toBe(0)
+        ->and(asTenant($company, fn () => Feedback::query()->count()))->toBe(fixtureItemCount());
+});
+
+it('still gives up after five failed runs', function () {
+    config(['queue.default' => 'database']);
+    [$company, $integration] = fixtureIntegration();
+    useConnector(new BrokenConnector(ConnectorFailure::Unreachable));
+    FetchFeedbackJob::dispatch($company->id, $integration->id);
+
+    foreach (range(1, 5) as $ignored) {
+        workOneFetchJob();
+        $this->travel(901)->seconds();
+    }
+
+    expect(DB::table('jobs')->count())->toBe(0)
+        ->and(DB::table('failed_jobs')->count())->toBe(1)
+        ->and(asTenant($company, fn () => Integration::query()->findOrFail($integration->id))->sync_error)
+        ->toBe('Sync failed after repeated attempts.');
+});
+
 it('marks the integration broken when the retries are exhausted', function () {
     [$company, $integration] = fixtureIntegration();
     app(IntegrationSyncLock::class)->acquire($integration->id);
@@ -551,6 +632,9 @@ it('rethrows a transient failure so the queue can retry it', function () {
 it('declares the retry and backoff policy the spec asks for', function () {
     $job = new FetchFeedbackJob(1, 1);
 
-    expect($job->tries)->toBe(5)
-        ->and($job->backoff)->toBe([10, 30, 60, 300, 900]);
+    expect($job->maxExceptions)->toBe(5)
+        ->and($job->backoff)->toBe([10, 30, 60, 300, 900])
+        // No attempt ceiling: releases for throttling are not failures.
+        ->and(property_exists($job, 'tries'))->toBeFalse()
+        ->and($job->retryUntil()->getTimestamp())->toBeGreaterThan(now()->addHour()->getTimestamp());
 });
