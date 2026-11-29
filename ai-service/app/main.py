@@ -12,6 +12,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.config import settings
 from app.logging_config import configure_logging
+from app.metrics import Metrics
 from app.openapi import build_openapi
 from app.routers import analyze, health
 
@@ -28,6 +29,9 @@ app = FastAPI(title="OmniHear AI Service", version="1.0.0")
 
 app.include_router(health.router)
 app.include_router(analyze.router)
+
+app.state.metrics = Metrics()
+app.middleware("http")(app.state.metrics.observe)
 
 # Adds the manually-parsed request bodies to the schema; see app.openapi.
 app.openapi = lambda: build_openapi(app)

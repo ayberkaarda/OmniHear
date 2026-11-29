@@ -33,6 +33,11 @@ are *not* equivalent, the lexicon fallback is meaningfully weaker, and which
 one is active is never silent — it's part of `model_version`, reported by
 `GET /health`, and logged at start-up.
 
+`GET /metrics` serves Prometheus metrics for the two analyze routes: request
+counts by status, a latency histogram with a bucket at the 800 ms objective, and
+the model version and sentiment backend. Like `/health` it is unsigned, and it
+never carries text or correlation ids.
+
 ## The ONNX weights
 
 Not vendored in the repository (168 MB). `scripts/fetch_sentiment_model.py`
